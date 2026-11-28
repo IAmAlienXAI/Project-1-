@@ -6,368 +6,68 @@
 <title>University of Ilorin 2026/27 Physiology Feedback</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=Newsreader:opsz,wght@6..72,500;6..72,600&display=swap" rel="stylesheet">
-<style>
-  :root {
-    --bg: #eef3f0; --card: #ffffff; --text: #17251e; --muted: #5b6e64;
-    --line: #d3ded8; --field: #f6f9f7;
-    --brand: #0f5a3a; --brand-deep: #0a3d27; --brand-text: #ffffff;
-    --gold: #e0a419; --error: #b42318; --ok: #0f7a4a;
-    --head: "Newsreader", Georgia, "Times New Roman", serif;
-    --body: "Instrument Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
-  }
-  @media (prefers-color-scheme: dark) {
-    :root {
-      --bg: #0d1511; --card: #15211b; --text: #e8f0eb; --muted: #94a89d;
-      --line: #25372d; --field: #101a15;
-      --brand: #3fb27f; --brand-deep: #08261a; --brand-text: #06130c;
-      --gold: #f0b73a; --error: #ff8a80; --ok: #6fd6a2;
-    }
-  }
-  * { box-sizing: border-box; }
-  [hidden] { display: none !important; }
-  body { margin: 0; background: var(--bg); color: var(--text);
-    font: 16px/1.55 var(--body); }
-
-  /* Header: the ECG trace is the one memorable element */
-  .hero { background: var(--brand-deep); color: #f2f7f4;
-    padding: 36px 16px 0; overflow: hidden; }
-  .hero-inner { max-width: 640px; margin: 0 auto; }
-  .hero h1 { font-family: var(--head); font-weight: 600; font-size: clamp(1.7rem, 6vw, 2.5rem);
-    line-height: 1.15; margin: 0; letter-spacing: -.01em; }
-  .hero h1 span { display: block; color: var(--gold); font-weight: 500; font-size: .62em; margin-top: 6px; }
-  .hero p { margin: 12px 0 0; color: #b9d0c4; max-width: 46ch; }
-
-  /* ECG monitor: one real cardiac cycle (P, QRS, T) at 75 bpm on standard ECG paper.
-     1 large square = 0.2 s = 32px, so one beat (0.8 s) = 128px. */
-  .monitor { position: relative; height: 72px; margin-top: 22px; overflow: hidden;
-    border-top: 1px solid rgba(255,255,255,.08);
-    background-color: rgba(0,0,0,.18);
-    background-image:
-      linear-gradient(rgba(255,255,255,.10) 1px, transparent 1px),
-      linear-gradient(90deg, rgba(255,255,255,.10) 1px, transparent 1px),
-      linear-gradient(rgba(255,255,255,.04) 1px, transparent 1px),
-      linear-gradient(90deg, rgba(255,255,255,.04) 1px, transparent 1px);
-    background-size: 32px 32px, 32px 32px, 6.4px 6.4px, 6.4px 6.4px;
-    animation: paper .8s linear infinite; }
-  @keyframes paper { to { background-position: -128px 0, -128px 0, -128px 0, -128px 0; } }
-  .trace { position: absolute; left: 0; top: 4px; height: 64px; width: 2048px;
-    -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 14%, #000 86%, transparent 100%);
-            mask-image: linear-gradient(90deg, transparent 0, #000 14%, #000 86%, transparent 100%);
-    animation: scroll .8s linear infinite; }
-  @keyframes scroll { to { transform: translateX(-128px); } }
-  /* Style is set on the group so every repeated beat inherits it */
-  .trace g { fill: none; stroke: var(--gold); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
-    transition: stroke .2s, filter .2s; }
-  .readout { position: absolute; right: 14px; bottom: 6px; font-size: .8rem; color: var(--gold);
-    font-variant-numeric: tabular-nums; background: var(--brand-deep); padding: 1px 8px; border-radius: 4px; }
-  .readout b { margin-right: 8px; opacity: .75; font-weight: 600; }
-  /* When feedback is sent, the trace flashes like a captured beat */
-  .hero.beat .trace g { stroke: #fff; filter: drop-shadow(0 0 5px var(--gold)); }
-  @media (prefers-reduced-motion: reduce) { .monitor, .trace { animation: none !important; } }
-
-  main { max-width: 640px; margin: 0 auto; padding: 28px 16px 64px; }
-  h2 { font-family: var(--head); font-weight: 600; font-size: 1.35rem; margin: 36px 0 12px; }
-
-  .card, .entry { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 20px; }
-  .card { box-shadow: 0 1px 0 var(--line), 0 12px 28px -18px rgba(10, 61, 39, .35); }
-
-  label { display: block; font-weight: 600; font-size: .95rem; margin: 16px 0 6px; }
-  label:first-of-type { margin-top: 0; }
-  input[type=text], input[type=email], textarea { width: 100%; padding: 11px 12px; font: inherit; color: var(--text);
-    background: var(--field); border: 1px solid var(--line); border-radius: 8px; transition: border-color .15s, box-shadow .15s; }
-  input:focus, textarea:focus { border-color: var(--brand); box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 25%, transparent); outline: none; }
-  textarea { min-height: 120px; resize: vertical; }
-  #code { letter-spacing: .35em; font-size: 1.4rem; text-align: center; font-weight: 600; }
-  button:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
-
-  .stars { display: flex; gap: 2px; }
-  .stars button { background: none; border: 0; font-size: 2.2rem; line-height: 1; cursor: pointer;
-    color: var(--line); padding: 0 3px; transition: transform .12s, color .12s; }
-  .stars button:hover { transform: scale(1.15); }
-  .stars button.on { color: var(--gold); }
-
-  .btn { margin-top: 18px; width: 100%; padding: 13px; font: inherit; font-weight: 600;
-    background: var(--brand); color: var(--brand-text); border: 0; border-radius: 8px; cursor: pointer;
-    transition: filter .15s, transform .1s; }
-  .btn:hover { filter: brightness(1.1); }
-  .btn:active { transform: translateY(1px); }
-  .btn:disabled { opacity: .6; cursor: default; }
-  .link { background: none; border: 0; color: var(--brand); font: inherit; font-weight: 500; cursor: pointer; padding: 0; text-decoration: underline; text-underline-offset: 3px; }
-
-  .status { margin-top: 12px; min-height: 1.4em; font-size: .95rem; }
-  .status.error { color: var(--error); } .status.ok { color: var(--ok); }
-  .bar { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 18px;
-    font-size: .9rem; color: var(--muted); overflow-wrap: anywhere; }
-
-  .entry { margin-bottom: 12px; border-left: 4px solid var(--brand); }
-  .entry .top { display: flex; justify-content: space-between; gap: 8px; font-size: .9rem; color: var(--muted); }
-  .entry .top span:first-child { overflow-wrap: anywhere; }
-  .entry .rate { color: var(--gold); letter-spacing: 2px; white-space: nowrap; }
-  .entry p { margin: 8px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
-  .entry .meta { display: flex; justify-content: space-between; gap: 8px; margin-top: 10px; font-size: .85rem; color: var(--muted); }
-  .empty { color: var(--muted); }
-
-  /* ---------- Interaction animations ---------- */
-  @keyframes rise { from { opacity: 0; transform: translateY(12px); } }
-  @keyframes pop { 0% { transform: scale(.6); } 60% { transform: scale(1.3); } 100% { transform: scale(1); } }
-  @keyframes shake { 0%, 100% { transform: none; } 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
-  @keyframes spin { to { transform: rotate(360deg); } }
-  @keyframes leave { to { opacity: 0; transform: translateX(28px); } }
-
-  /* Screens ease in when you move between login, code and form */
-  #emailForm, #codeForm, #app { animation: rise .4s ease-out; }
-
-  /* Stars: hover preview, pop when chosen */
-  .stars:hover button { color: var(--gold); }
-  .stars button:hover ~ button { color: var(--line); }
-  .stars button.on { animation: pop .3s ease-out; }
-
-  /* Buttons: press feedback and a spinner while working */
-  .btn:disabled::after { content: ""; display: inline-block; width: 14px; height: 14px; margin-left: 10px;
-    vertical-align: -2px; border: 2px solid currentColor; border-right-color: transparent;
-    border-radius: 50%; animation: spin .7s linear infinite; }
-
-  /* Messages: success check pops, errors shake */
-  .status.ok::before { content: "\2713"; display: inline-block; margin-right: 8px; font-weight: 700;
-    animation: pop .4s ease-out; }
-  .status.error { animation: shake .35s ease-out; }
-
-  /* Feedback entries slide in one after another, and slide out when deleted */
-  .entry { animation: rise .45s ease-out both; transition: border-color .15s, transform .15s; }
-  .entry:hover { border-left-color: var(--gold); transform: translateX(3px); }
-  .entry.leaving { animation: leave .3s ease-in forwards; }
-
-  /* Anyone who prefers less motion gets none of this */
-  @media (prefers-reduced-motion: reduce) {
-    *, *::before, *::after { animation: none !important; transition: none !important; }
-  }
-</style>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Instrument+Sans:wght@400;500;600&family=Newsreader:opsz,wght@6..72,500;6..72,600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
 </head>
 <body>
+<a class="skip" href="#main">Skip to main content</a>
+<div class="bg" aria-hidden="true"><i></i><i></i><i></i></div>
 <header class="hero">
   <div class="hero-inner">
-    <h1>University of Ilorin <span>2026/27 Physiology Feedback</span></h1>
-    <p>Log in with your email to send your feedback.</p>
+    <button class="gear" id="gear" type="button" aria-haspopup="dialog">⚙ Display settings</button>
+    <div class="brand"><img class="logo" src="logo.png" alt="University of Ilorin logo" onerror="this.remove()"><h1>University of Ilorin <span>2026/27 Physiology Feedback</span></h1></div>
+    <p>Log in with your matric number to send your feedback.</p>
   </div>
   <div class="monitor" aria-hidden="true">
-    <svg class="trace" viewBox="0 0 2048 64" width="2048" height="64">
-      <defs>
-        <!-- One cardiac cycle: P wave, PR segment, Q-R-S complex, ST segment, T wave, baseline -->
-        <path id="beat" d="M0 40 H10 C13 40 14 35 17 35 C20 35 21 40 24 40 H36 L39 42 L43 8 L48 48 L50 40 H58 C63 40 65 31 72 31 C79 31 81 40 86 40 H128"/>
-      </defs>
-      <g><use href="#beat" x="0"/><use href="#beat" x="128"/><use href="#beat" x="256"/><use href="#beat" x="384"/><use href="#beat" x="512"/><use href="#beat" x="640"/><use href="#beat" x="768"/><use href="#beat" x="896"/><use href="#beat" x="1024"/><use href="#beat" x="1152"/><use href="#beat" x="1280"/><use href="#beat" x="1408"/><use href="#beat" x="1536"/><use href="#beat" x="1664"/><use href="#beat" x="1792"/><use href="#beat" x="1920"/></g>
-    </svg>
+    <svg class="trace" viewBox="0 0 2048 64" width="2048" height="64"><defs>
+      <path id="beat" d="M0 40 H10 C13 40 14 35 17 35 C20 35 21 40 24 40 H36 L39 42 L43 8 L48 48 L50 40 H58 C63 40 65 31 72 31 C79 31 81 40 86 40 H128"/></defs><g id="beats"></g></svg>
     <div class="readout"><b>II</b>75 bpm</div>
   </div>
 </header>
-<main>
+<main id="main" tabindex="-1">
+  <div id="setup" class="glass card" hidden>Add your Supabase URL and key near the bottom of <code>index.html</code>.</div>
+  <div id="views"></div>
 
-  <div id="setup" class="card" hidden>
-    Add your Supabase URL and anon key at the top of the script in <code>index.html</code>.
-  </div>
-
-  <!-- Step 1: email -->
-  <form id="emailForm" class="card" hidden>
-    <label for="email">Email</label>
-    <input id="email" type="email" autocomplete="email" required>
-    <button class="btn" id="sendCode" type="submit">Send login code</button>
-    <div class="status" id="emailStatus" role="status"></div>
-  </form>
-
-  <!-- Step 2: code -->
-  <form id="codeForm" class="card" hidden>
-    <label for="code">Enter the code we emailed to <span id="sentTo"></span></label>
-    <input id="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="10" required>
-    <button class="btn" id="verify" type="submit">Log in</button>
-    <div class="status" id="codeStatus" role="status"></div>
-    <button type="button" class="link" id="back">Use a different email</button>
-  </form>
-
-  <!-- Logged in -->
   <div id="app" hidden>
-    <div class="bar">
-      <span id="who"></span>
-      <button class="link" id="logout" type="button">Log out</button>
-    </div>
-
-    <form id="form" class="card">
-      <label for="name">Name (optional)</label>
-      <input id="name" type="text" maxlength="60" autocomplete="name">
-
-      <label id="ratingLabel">Rating</label>
-      <div class="stars" id="stars" role="radiogroup" aria-labelledby="ratingLabel"></div>
-
-      <label for="message">Your feedback</label>
-      <textarea id="message" maxlength="2000" required></textarea>
-
-      <button class="btn" id="send" type="submit">Send feedback</button>
-      <div class="status" id="status" role="status"></div>
-    </form>
-
-    <section id="reviewer" hidden>
-      <h2>All feedback (reviewers only)</h2>
-      <div id="list"></div>
+    <div class="bar"><span><span id="who"></span> <span class="badge" id="badge"></span></span><button class="link" id="logout" type="button">Log out</button></div>
+    <nav class="tabs glass" id="tabs" aria-label="Sections"></nav>
+    <section id="p-send" class="panel">
+      <form id="form" class="glass card">
+        <h2>Send feedback</h2>
+        <label for="name">Name (optional)</label>
+        <input id="name" type="text" maxlength="60" autocomplete="name">
+        <label id="rl">Rating</label>
+        <div class="stars" id="stars" role="radiogroup" aria-labelledby="rl"></div>
+        <label for="message">Your feedback</label>
+        <textarea id="message" maxlength="2000" required></textarea>
+        <label class="chk"><input type="checkbox" id="anon"> Send anonymously (hides my name and matric number from reviewers)</label>
+        <button class="btn" id="send" type="submit">Send feedback</button>
+        <p class="status" id="status" role="status" aria-live="polite"></p>
+      </form>
     </section>
+    <section id="p-notices" class="panel" hidden>
+      <h2>Notice board</h2>
+      <form id="nform" class="glass card" hidden>
+        <label for="nt">Title</label><input id="nt" type="text" maxlength="120" required>
+        <label for="nbody">Notice</label><textarea id="nbody" maxlength="2000" required></textarea>
+        <button class="btn" id="nb" type="submit">Post notice</button>
+        <p class="status" id="ns" role="status" aria-live="polite"></p>
+      </form>
+      <div id="nlist"></div>
+    </section>
+    <section id="p-messages" class="panel" hidden><h2>Messages for you</h2><div id="mlist"></div></section>
+    <section id="p-inbox" class="panel" hidden><h2>All feedback</h2><div id="list"></div></section>
   </div>
 </main>
 
+<dialog id="settings" aria-labelledby="sh">
+  <h2 id="sh">Display settings</h2>
+  <div id="opts"></div>
+  <button class="btn" id="done" type="button">Done</button>
+  <button class="link" id="reset" type="button">Reset to defaults</button>
+</dialog>
+
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script>
-  // Paste your values from Supabase: Project Settings > API
-  const SUPABASE_URL = "https://wpouyogwpqcbfsfvrkvq.supabase.co";
-  const SUPABASE_ANON_KEY = "sb_publishable_AHtluwCuNhUwBAKKET9uaA_E58B07yK";
-
-  const $ = (id) => document.getElementById(id);
-  const show = (id, on) => { $(id).hidden = !on; };
-  const setStatus = (id, text, kind) => { $(id).textContent = text; $(id).className = "status " + (kind || ""); };
-
-  let db = null, rating = 0, pendingEmail = "", currentUser;
-
-  if (SUPABASE_URL.startsWith("YOUR_") || SUPABASE_ANON_KEY.startsWith("YOUR_")) {
-    show("setup", true);
-  } else {
-    db = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-    // Only react when the logged-in person actually changes.
-    // setTimeout keeps Supabase calls out of the listener itself (prevents a known freeze).
-    db.auth.onAuthStateChange((_event, session) => {
-      const uid = session ? session.user.id : null;
-      if (uid === currentUser) return;
-      currentUser = uid;
-      setTimeout(() => render(session), 0);
-    });
-  }
-
-  // Decide which screen to show
-  async function render(session) {
-    show("emailForm", false); show("codeForm", false); show("app", false);
-    if (!session) {
-      // Clear anything left over from the previous person
-      $("form").reset(); rating = 0; paintStars(); setStatus("status", "");
-      show("emailForm", true); return;
-    }
-    $("who").textContent = "Logged in as " + session.user.email;
-    show("app", true);
-    // Is this person a reviewer?
-    const { data } = await db.from("reviewers").select("email").maybeSingle();
-    const isReviewer = !!data;
-    show("reviewer", isReviewer);
-    if (isReviewer) loadFeedback();
-  }
-
-  // Step 1: send the code
-  $("emailForm").addEventListener("submit", async (e) => {
-    e.preventDefault();
-    pendingEmail = $("email").value.trim();
-    $("sendCode").disabled = true;
-    setStatus("emailStatus", "Sending…");
-    const { error } = await db.auth.signInWithOtp({ email: pendingEmail });
-    $("sendCode").disabled = false;
-    if (error) return setStatus("emailStatus", "Couldn't send the code: " + error.message, "error");
-    setStatus("emailStatus", "");
-    $("sentTo").textContent = pendingEmail;
-    show("emailForm", false); show("codeForm", true);
-    $("code").focus();
-  });
-
-  // Step 2: check the code
-  $("codeForm").addEventListener("submit", async (e) => {
-    e.preventDefault();
-    $("verify").disabled = true;
-    setStatus("codeStatus", "Checking…");
-    const { error } = await db.auth.verifyOtp({
-      email: pendingEmail, token: $("code").value.trim(), type: "email"
-    });
-    $("verify").disabled = false;
-    if (error) return setStatus("codeStatus", "That code didn't work. Check it or request a new one.", "error");
-    $("code").value = ""; setStatus("codeStatus", "");
-  });
-
-  $("back").addEventListener("click", () => { show("codeForm", false); show("emailForm", true); });
-  $("logout").addEventListener("click", () => db.auth.signOut());
-
-  // Star rating
-  const stars = $("stars");
-  for (let i = 1; i <= 5; i++) {
-    const b = document.createElement("button");
-    b.type = "button"; b.textContent = "★";
-    b.setAttribute("role", "radio");
-    b.setAttribute("aria-label", i + (i === 1 ? " star" : " stars"));
-    b.addEventListener("click", () => { rating = i; paintStars(); });
-    stars.appendChild(b);
-  }
-  function paintStars() {
-    [...stars.children].forEach((b, idx) => {
-      b.classList.toggle("on", idx < rating);
-      b.setAttribute("aria-checked", idx === rating - 1);
-    });
-  }
-
-  // Send feedback
-  $("form").addEventListener("submit", async (e) => {
-    e.preventDefault();
-    if (!rating) return setStatus("status", "Choose a star rating.", "error");
-    $("send").disabled = true;
-    setStatus("status", "Sending…");
-    const { error } = await db.from("feedback").insert({
-      name: $("name").value.trim() || null,
-      rating,
-      message: $("message").value.trim(),
-    });
-    $("send").disabled = false;
-    if (error) return setStatus("status", "Couldn't send: " + error.message, "error");
-    setStatus("status", "Thanks! Your feedback was sent.", "ok");
-    const hero = document.querySelector(".hero");
-    hero.classList.add("beat"); setTimeout(() => hero.classList.remove("beat"), 1200);
-    $("form").reset(); rating = 0; paintStars();
-    if (!$("reviewer").hidden) loadFeedback();
-  });
-
-  // Reviewers: list and delete
-  async function loadFeedback() {
-    const list = $("list");
-    const { data, error } = await db.from("feedback")
-      .select("id, name, email, rating, message, created_at")
-      .order("created_at", { ascending: false })
-      .limit(100);
-    list.innerHTML = "";
-    if (error) { list.innerHTML = '<p class="empty">Couldn\'t load feedback.</p>'; return; }
-    if (!data.length) { list.innerHTML = '<p class="empty">No feedback yet.</p>'; return; }
-    for (const [i, row] of data.entries()) {
-      const el = document.createElement("div");
-      el.className = "entry";
-      el.style.animationDelay = Math.min(i * 70, 700) + "ms";
-
-      const top = document.createElement("div");
-      top.className = "top";
-      const who = document.createElement("span");
-      who.textContent = (row.name || "Anonymous") + " (" + row.email + ")";
-      const rate = document.createElement("span");
-      rate.className = "rate";
-      rate.textContent = "★".repeat(row.rating) + "☆".repeat(5 - row.rating);
-      top.append(who, rate);
-
-      const msg = document.createElement("p");
-      msg.textContent = row.message;
-
-      const meta = document.createElement("div");
-      meta.className = "meta";
-      const when = document.createElement("span");
-      when.textContent = new Date(row.created_at).toLocaleString();
-      const del = document.createElement("button");
-      del.type = "button"; del.className = "link"; del.textContent = "Delete";
-      del.addEventListener("click", async () => {
-        if (!confirm("Delete this feedback?")) return;
-        const { error } = await db.from("feedback").delete().eq("id", row.id);
-        if (error) alert("Couldn't delete: " + error.message);
-        else { el.classList.add("leaving"); setTimeout(loadFeedback, 300); }
-      });
-      meta.append(when, del);
-
-      el.append(top, msg, meta);
-      list.appendChild(el);
-    }
-  }
-</script>
+<script src="app.js"></script>
 </body>
 </html>
