@@ -53,7 +53,7 @@ const V = (n, title, body) => `<section id="v-${n}" class="glass card view" hidd
 const B = (id, t) => `<button class="btn" id="${id}" type="submit">${t}</button>`;
 const L = (id, t) => `<button type="button" class="link" id="${id}">${t}</button>`;
 $("views").innerHTML =
-  V("login", "Welcome", `<p class="hint" style="margin:0 0 4px">Students: your matric number is your username and your first password. Reviewers: use your email.</p>` +
+  V("login", "Welcome", `<p class="hint" style="margin:0 0 4px">Students: use your matric number and password, or your email once you have added it. Reviewers: use your email.</p>` +
     `<div class="seg" role="group" aria-label="Sign-in method"><button type="button" id="m-pw" aria-pressed="true">Password</button><button type="button" id="m-otp" aria-pressed="false">Email code</button></div>` +
     F("li-e", "Matric number or email", "text", "username", 'autocapitalize="none" spellcheck="false"') + `<div id="pwbox">` + F("li-p", "Password", "password", "current-password") + `</div>` +
     `<label class="chk"><input type="checkbox" id="li-r"> Remember me on this device</label>` + B("li-b", "Log in") +
@@ -66,12 +66,12 @@ $("views").innerHTML =
     F("pf-name", "Full name", "text", "name") +
     `<label for="pf-level">Level</label><select id="pf-level" required><option value="">Choose your level</option>${[100, 200, 300, 400, 500, 600].map((l) => `<option>${l}</option>`).join("")}</select>` +
     F("pf-phone", "Phone number", "tel", "tel", 'inputmode="tel" pattern="\\+?[0-9 ]{7,20}"') +
-    `<label for="pf-email">Email (optional)</label><input id="pf-email" type="email" autocomplete="email"><p class="hint">So reviewers can reach you.</p>` +
+    `<label for="pf-email">Email</label><input id="pf-email" type="email" autocomplete="email" required><p class="hint">Lets you reset your password yourself. We email a code to confirm it. After that, log in with this email.</p>` +
     `<label for="pf-user">Username (optional)</label><input id="pf-user" type="text" maxlength="30" minlength="3" autocomplete="nickname"><p class="hint">Shown on your feedback. Leave blank to use your name.</p>` +
     B("pf-b", "Save details") + `<div class="row">${L("pf-back", "Back")}</div>`) +
   V("verify", "Check your email", `<p>We sent a 6-digit code to <strong id="vf-to"></strong>.</p>` + F("code", "Code", "text", "one-time-code", 'inputmode="numeric" maxlength="10"') +
     B("vf-b", "Confirm email") + `<div class="row">${L("vf-resend", "Resend code")}${L("vf-back", "Back")}</div>`) +
-  V("forgot", "Reset password", `<p class="hint">Reviewers only. Students who forgot their password should ask a reviewer or the admin to reset it.</p>` + F("fg-e", "Email", "email", "email") + B("fg-b", "Send reset code") + `<div class="row">${L("fg-back", "Back to log in")}</div>`) +
+  V("forgot", "Reset password", `<p class="hint">Enter the email on your account. Students: use the email you added to your details. No email added? Ask an admin to reset your password.</p>` + F("fg-e", "Email", "email", "email") + B("fg-b", "Send reset code") + `<div class="row">${L("fg-back", "Back to log in")}</div>`) +
   V("reset", "Choose a new password", `<p>Enter the code we emailed and a new password.</p>` + F("rs-code", "Code", "text", "one-time-code", 'inputmode="numeric" maxlength="10"') +
     F("rs-p", "New password", "password", "new-password", 'minlength="8"') + B("rs-b", "Save new password") + `<div class="row">${L("rs-back", "Back to log in")}</div>`);
 
@@ -89,14 +89,14 @@ function view(n, focus = true) {
   if (focus) { const i = $("v-" + n).querySelector("input"); if (i) i.focus(); }
 }
 const say = (n, t, k = "") => { const s = $("s-" + n); s.textContent = t; s.className = "status " + k; };
-const nice = (m) => /invalid login/i.test(m) ? "Wrong email or password." : /rate limit|too many|seconds/i.test(m) ? "Too many attempts. Wait a few minutes and try again." : m;
+const nice = (m) => /invalid login/i.test(m) ? "Wrong login details. If you added an email to your account, log in with that email instead of your matric number." : /rate limit|too many|seconds/i.test(m) ? "Too many attempts. Wait a few minutes and try again." : m;
 async function run(btn, n, fn) {
   btn.disabled = true; say(n, "Working…");
   try { await fn(); } catch (e) { say(n, nice(e.message || String(e)), "error"); }
   btn.disabled = false;
 }
 const go = (id, n) => $(id).addEventListener("click", () => view(n));
-go("to-forgot", "forgot"); go("vf-back", "login"); go("fg-back", "login"); go("rs-back", "login");
+go("to-forgot", "forgot"); go("fg-back", "login"); go("rs-back", "login");
 
 /* ---------- Supabase ---------- */
 let vtype = "signup", otpMode = false, isRev = false, isGuest = false, profile = null, db = null, navReady = false, email = "", currentUser, lastSession = null, recovering = false;
@@ -181,11 +181,13 @@ $("f-verify").addEventListener("submit", (e) => { e.preventDefault(); run($("vf-
   const { error } = await db.auth.verifyOtp({ email, token: $("code").value.trim(), type: vtype });
   if (error) throw new Error("That code didn't work. Check it or resend.");
   $("code").value = ""; say("verify", "");
+  if (vtype === "email_change") { const { data } = await db.auth.getSession(); lastSession = data.session; render(data.session); }
 }); });
+$("vf-back").onclick = () => vtype === "email_change" ? render(lastSession) : view("login");
 
 $("vf-resend").addEventListener("click", async () => {
   const b = $("vf-resend"); b.disabled = true; setTimeout(() => b.disabled = false, 30000);
-  const { error } = vtype === "email" ? await db.auth.signInWithOtp({ email }) : await db.auth.resend({ type: "signup", email });
+  const { error } = vtype === "email" ? await db.auth.signInWithOtp({ email }) : await db.auth.resend({ type: vtype, email });
   say("verify", error ? nice(error.message) : "New code sent.", error ? "error" : "ok");
 });
 
@@ -350,6 +352,14 @@ $("f-profile").addEventListener("submit", (e) => { e.preventDefault(); run($("pf
     contact_email: $("pf-email").value.trim() || null, username: username || null, updated_at: new Date().toISOString() };
   const { error } = await db.from("profiles").upsert(row, { onConflict: "user_id" });
   if (error) throw new Error(/duplicate|unique/i.test(error.message) ? "That username is taken. Try another." : error.message);
-  say("profile", ""); render(lastSession);
+  say("profile", "");
+  if (row.contact_email && lastSession.user.email.toLowerCase() !== row.contact_email.toLowerCase()) {
+    // make this email the account email so "Forgot password" can reach the student
+    const r = await db.auth.updateUser({ email: row.contact_email });
+    if (r.error) throw new Error(/already|registered|exists/i.test(r.error.message) ? "That email is already used by another account." : r.error.message);
+    vtype = "email_change"; email = row.contact_email; $("vf-to").textContent = email; view("verify");
+    say("verify", "We sent a code to confirm your email. Enter it to finish.", "ok"); return;
+  }
+  render(lastSession);
 }); });
-                               
+      
