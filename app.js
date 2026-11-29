@@ -31,7 +31,6 @@ const GROUPS = [
 function buildSettings() {
   let h = GROUPS.map(([k, t, o]) => `<fieldset><legend>${t}</legend><div class="opts">${o.map(([v, l]) =>
     `<label class="opt"><input type="radio" name="${k}" value="${v}" ${prefs[k] === v ? "checked" : ""}><span>${k === "accent" ? `<i class="dot" style="--d:${v}"></i>` : ""}${l}</span></label>`).join("")}</div></fieldset>`).join("");
-  h += `<fieldset><legend><label for="blur" style="margin:0">Glass blur: <output id="bo">${prefs.blur}</output> px</label></legend><input type="range" id="blur" min="0" max="30" value="${prefs.blur}"></fieldset>`;
   h += [["easy", "Easy-to-read font"], ["hc", "High contrast"], ["rm", "Reduce motion"]].map(([k, l]) =>
     `<label class="chk"><input type="checkbox" data-k="${k}" ${prefs[k] ? "checked" : ""}> ${l}</label>`).join("");
   $("opts").innerHTML = h;
@@ -42,8 +41,7 @@ $("opts").addEventListener("change", (e) => {
   else if (t.type === "checkbox") prefs[t.dataset.k] = t.checked;
   apply();
 });
-$("opts").addEventListener("input", (e) => { if (e.target.id === "blur") { prefs.blur = e.target.value; $("bo").textContent = prefs.blur; apply(); } });
-$("gear").onclick = () => { buildSettings(); $("settings").showModal(); };
+function openSettings() { buildSettings(); $("settings").showModal(); }
 $("done").onclick = () => $("settings").close();
 $("reset").onclick = () => { prefs = { ...DEF }; apply(); buildSettings(); };
 $("settings").addEventListener("click", (e) => { if (e.target === $("settings")) $("settings").close(); });
@@ -101,7 +99,7 @@ const go = (id, n) => $(id).addEventListener("click", () => view(n));
 go("to-forgot", "forgot"); go("vf-back", "login"); go("fg-back", "login"); go("rs-back", "login");
 
 /* ---------- Supabase ---------- */
-let vtype = "signup", otpMode = false, isRev = false, isGuest = false, profile = null, db = null, rating = 0, email = "", currentUser, lastSession = null, recovering = false;
+let vtype = "signup", otpMode = false, isRev = false, isGuest = false, profile = null, db = null, navReady = false, email = "", currentUser, lastSession = null, recovering = false;
 let remember = store.get("physio-remember") !== "0";
 // Keeps the session across visits only when "Remember me" is ticked
 const authStorage = {
@@ -125,7 +123,8 @@ else {
 }
 
 async function render(session) {
-  if (!session) { $("form").reset(); setR(0); $("status").textContent = ""; view("login", false); return; }
+  navReady = false;
+  if (!session) { $("form").reset(); $("status").textContent = ""; view("login", false); return; }
   const md = session.user.user_metadata || {};
   if (md.must_change) { view("force"); return; }
   isGuest = !!session.user.is_anonymous;
@@ -141,7 +140,7 @@ async function render(session) {
   $("badge").textContent = isRev ? "Reviewer" : isGuest ? "Guest" : "Student";
   $("nform").hidden = !isRev;
   $("anon").checked = isGuest; $("anon").disabled = isGuest; prefill();
-  buildTabs(); view("app", false); tab(isRev ? "inbox" : "send");
+  navReady = true; view("app", false); tab(isRev ? "inbox" : "send");
   loadNotices(); if (isRev) loadFeedback(); else if (!isGuest) loadMessages();
 }
 
@@ -209,55 +208,34 @@ $("f-reset").addEventListener("submit", (e) => { e.preventDefault(); run($("rs-b
   $("rs-code").value = ""; $("rs-p").value = ""; say("reset", "");
   render(lastSession);
 }); });
-
-$("logout").addEventListener("click", () => db.auth.signOut());
-  /* ---------- feedback ---------- */
-const stars = $("stars");
-for (let i = 1; i <= 5; i++) {
-  const b = document.createElement("button");
-  b.type = "button"; b.textContent = "★"; b.setAttribute("role", "radio");
-  b.setAttribute("aria-label", i + (i > 1 ? " stars" : " star"));
-  b.onclick = () => setR(i);
-  b.onkeydown = (e) => {
-    const d = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key];
-    if (d) { e.preventDefault(); const n = Math.min(5, Math.max(1, rating + d)); setR(n); stars.children[n - 1].focus(); }
-  };
-  stars.appendChild(b);
-}
-function setR(n) {
-  rating = n;
-  [...stars.children].forEach((b, i) => { b.classList.toggle("on", i < n); b.setAttribute("aria-checked", i === n - 1); b.tabIndex = (n ? i === n - 1 : i === 0) ? 0 : -1; });
-}
-setR(0);
+/* ---------- feedback ---------- */
 
 $("form").addEventListener("submit", async (e) => {
   e.preventDefault();
   const s = $("status"), say2 = (t, k = "") => { s.textContent = t; s.className = "status " + k; };
-  if (!rating) return say2("Choose a star rating.", "error");
+  if (!$("topic").value.trim()) return say2("Add a topic for your feedback.", "error");
   $("send").disabled = true; say2("Sending…");
-  const { error } = await db.from("feedback").insert({ name: $("anon").checked ? null : clean($("name").value.trim()) || null, rating, message: clean($("message").value.trim()), anonymous: $("anon").checked });
+  const { error } = await db.from("feedback").insert({ name: $("anon").checked ? null : clean($("name").value.trim()) || null, topic: clean($("topic").value.trim()), message: clean($("message").value.trim()), anonymous: $("anon").checked });
   $("send").disabled = false;
   if (error) return say2("Couldn't send: " + error.message, "error");
   say2("Thanks! Your feedback was sent.", "ok");
   const hero = document.querySelector(".hero"); hero.classList.add("beat"); setTimeout(() => hero.classList.remove("beat"), 1200);
-  $("form").reset(); setR(0); $("anon").checked = isGuest; prefill();
+  $("form").reset(); $("anon").checked = isGuest; prefill();
   if (isRev) loadFeedback();
 });
 
 async function loadFeedback() {
   const list = $("list");
-  const { data, error } = await db.from("feedback").select("id, name, email, rating, message, created_at").order("created_at", { ascending: false }).limit(100);
+  const { data, error } = await db.from("feedback").select("id, name, email, topic, message, created_at").order("created_at", { ascending: false }).limit(100);
   list.innerHTML = "";
   if (error) { list.innerHTML = '<p class="empty">Couldn\'t load feedback.</p>'; return; }
   if (!data.length) { list.innerHTML = '<p class="empty">No feedback yet.</p>'; return; }
   for (const [i, row] of data.entries()) {
     const el = document.createElement("article");
     el.className = "entry glass"; el.style.animationDelay = Math.min(i * 70, 700) + "ms";
-    const top = document.createElement("div"); top.className = "top";
+    const top = document.createElement("div"); top.className = "top2";
     const who = document.createElement("span"); who.textContent = clean(row.name || "Anonymous") + (row.email === "anonymous" ? "" : " (" + ident(row.email) + ")");
-    const rate = document.createElement("span"); rate.className = "rate"; rate.textContent = "★".repeat(row.rating) + "☆".repeat(5 - row.rating);
-    rate.setAttribute("role", "img"); rate.setAttribute("aria-label", row.rating + " out of 5 stars");
-    top.append(who, rate);
+    const chip = mk("span", "chip", clean(row.topic || "No topic")); top.append(who, chip);
     const msg = document.createElement("p"); msg.textContent = clean(row.message);
     const meta = document.createElement("div"); meta.className = "meta";
     const when = document.createElement("span"); when.textContent = new Date(row.created_at).toLocaleString();
@@ -286,14 +264,30 @@ async function loadFeedback() {
 /* ---------- tabs, notice board, messages, sign-in options ---------- */
 const mk = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x) e.textContent = x; return e; };
 const TABS = { inbox: "Inbox", notices: "Notice board", send: "Send feedback", messages: "Messages", profile: "My profile" };
-function buildTabs() {
-  $("tabs").innerHTML = (isRev ? ["inbox", "notices", "send"] : isGuest ? ["send", "notices"] : ["send", "notices", "messages", "profile"]).map((k) => `<button type="button" data-t="${k}">${TABS[k]}</button>`).join("");
+let curTab = "send";
+function buildMenu() {
+  const items = [];
+  if (navReady) (isRev ? ["inbox", "notices", "send"] : isGuest ? ["send", "notices"] : ["send", "notices", "messages", "profile"]).forEach((k) => items.push([k, TABS[k]]));
+  if (items.length) items.push(["-"]);
+  items.push(["settings", "Display settings"]);
+  if (lastSession) items.push(["logout", "Log out"]);
+  $("menu").innerHTML = items.map(([k, t]) => k === "-" ? '<div class="sep" role="separator"></div>' : `<button type="button" role="menuitem" data-a="${k}"${k === curTab ? ' aria-current="page"' : ""}>${t}</button>`).join("");
 }
-function tab(k) {
-  document.querySelectorAll(".panel").forEach((p) => p.hidden = p.id !== "p-" + k);
-  $("tabs").querySelectorAll("button").forEach((b) => b.setAttribute("aria-current", b.dataset.t === k ? "page" : "false"));
-}
-$("tabs").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) b.dataset.t === "profile" ? showProfile(true) : tab(b.dataset.t); });
+function tab(k) { curTab = k; document.querySelectorAll(".panel").forEach((p) => p.hidden = p.id !== "p-" + k); }
+function closeMenu() { $("menu").hidden = true; $("menu-btn").setAttribute("aria-expanded", "false"); }
+function openMenu() { buildMenu(); $("menu").hidden = false; $("menu-btn").setAttribute("aria-expanded", "true"); const f = $("menu").querySelector("button"); if (f) f.focus(); }
+$("menu-btn").onclick = (e) => { e.stopPropagation(); $("menu").hidden ? openMenu() : closeMenu(); };
+$("menu").addEventListener("click", (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  const a = b.dataset.a; closeMenu();
+  if (a === "settings") openSettings(); else if (a === "logout") db.auth.signOut(); else if (a === "profile") showProfile(true); else { view("app", false); tab(a); }
+});
+document.addEventListener("click", (e) => { if (!e.target.closest(".menu-wrap")) closeMenu(); });
+document.addEventListener("keydown", (e) => {
+  if ($("menu").hidden) return;
+  if (e.key === "Escape") { closeMenu(); $("menu-btn").focus(); }
+  if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); const b = [...$("menu").querySelectorAll("button")], i = b.indexOf(document.activeElement); b[(i + (e.key === "ArrowDown" ? 1 : -1) + b.length) % b.length].focus(); }
+});
 
 async function loadNotices() {
   const l = $("nlist");
@@ -358,4 +352,4 @@ $("f-profile").addEventListener("submit", (e) => { e.preventDefault(); run($("pf
   if (error) throw new Error(/duplicate|unique/i.test(error.message) ? "That username is taken. Try another." : error.message);
   say("profile", ""); render(lastSession);
 }); });
-              
+                               
