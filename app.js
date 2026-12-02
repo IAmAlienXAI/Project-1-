@@ -362,4 +362,3 @@ $("f-profile").addEventListener("submit", (e) => { e.preventDefault(); run($("pf
   }
   render(lastSession);
 }); });
-      
